@@ -1,0 +1,71 @@
+services:
+  app:
+    container_name: rate-limiter-app
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - PORT=3000
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=
+      - MONGODB_URI=mongodb://mongo:27017/rate_limiter
+      - JWT_SECRET=dev-secret-change-in-production
+      - ADMIN_API_KEY=admin-secret-change-in-production
+      - ENABLE_METRICS=true
+      - AUDIT_SAMPLE_RATE=0.1
+    networks:
+      - rate-limiter-network
+    depends_on:
+      - redis
+      - mongo
+    volumes:
+      - ./src:/app/src
+      - ./logs:/app/logs
+
+  redis:
+    container_name: rate-limiter-redis
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - rate-limiter-network
+    volumes:
+      - redis-data:/data
+    command: redis-server --protected-mode no
+
+  mongo:
+    container_name: rate-limiter-mongo
+    image: mongo:6
+    ports:
+      - "27017:27017"
+    networks:
+      - rate-limiter-network
+    volumes:
+      - mongo-data:/data/db
+    environment:
+      - MONGO_INITDB_DATABASE=rate_limiter
+
+  client:
+    container_name: rate-limiter-client
+    build:
+      context: ./client
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://app:3000
+    networks:
+      - rate-limiter-network
+    volumes:
+      - ./client/src:/app/src
+    depends_on:
+      - app
+
+networks:
+  rate-limiter-network:
+    driver: bridge
+
+volumes:
+  redis-data:
+  mongo-data:
